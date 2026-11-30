@@ -682,6 +682,68 @@
   font-family: var(--font-serif);
 }
 
+/* ------------------------------------------------------------------ *
+ * ThemePack（橘瓣美化包）扩展变量
+ * 默认值对应原生外观；美化包通过 :root[data-theme="custom"] 覆盖这些值，
+ * 从而一次性打通气泡透明度、思考链、聊天背景等自定义项。
+ * ------------------------------------------------------------------ */
+:root {
+  /* 用户气泡 */
+  --bubble-user-bg: var(--muted);
+  --bubble-user-fg: var(--foreground);
+  --bubble-user-opacity: 1;
+  --bubble-assistant-bg: transparent;
+  --bubble-assistant-fg: var(--foreground);
+  /* 气泡圆角与阴影（--radius 由主题控制，这里独立便于包覆盖） */
+  --bubble-radius: 0.5rem;
+  /* 思考链 */
+  --thinking-bg: color-mix(in oklab, var(--muted) 50%, transparent);
+  --thinking-fg: var(--foreground);
+  --thinking-border: var(--muted);
+  --thinking-opacity: 1;
+  /* 聊天背景 */
+  --chat-bg-color: transparent;
+  --chat-bg-image: none;
+  --chat-bg-opacity: 1;
+  --chat-bg-blur: 0px;
+}
+
+/* 用户气泡：颜色 + 透明度 + 圆角 */
+[data-message-role="user"] [data-message-bubble] {
+  background-color: color-mix(in srgb, var(--bubble-user-bg) calc(var(--bubble-user-opacity) * 100%), transparent);
+  color: var(--bubble-user-fg);
+  border-radius: var(--bubble-radius);
+}
+
+/* 助手气泡前景色与圆角 */
+[data-message-role="assistant"] [data-message-bubble] {
+  background-color: color-mix(in srgb, var(--bubble-assistant-bg) calc(var(--bubble-user-opacity) * 100%), transparent);
+  color: var(--bubble-assistant-fg);
+  border-radius: var(--bubble-radius);
+}
+
+/* 聊天区背景层：由 conversations.tsx 的 [data-chat-canvas] 承载 */
+[data-chat-canvas] {
+  background-color: var(--chat-bg-color);
+  background-image: var(--chat-bg-image);
+  background-size: cover;
+  background-position: center;
+  opacity: var(--chat-bg-opacity);
+}
+
+[data-chat-canvas-blur] {
+  backdrop-filter: blur(var(--chat-bg-blur));
+  -webkit-backdrop-filter: blur(var(--chat-bg-blur));
+}
+
+/* 思考链卡片：由美化包的 --thinking-* 变量控制 */
+[data-thinking-card] {
+  background-color: var(--thinking-bg) !important;
+  color: var(--thinking-fg);
+  border-color: var(--thinking-border) !important;
+  opacity: var(--thinking-opacity);
+}
+
 /* Keep the utility class for compatibility with existing usage. */
 .styled-scrollbar {
   scrollbar-width: thin;
