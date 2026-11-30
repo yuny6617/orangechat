@@ -974,10 +974,17 @@ function ConversationsPageInner() {
 
   const chatContent = (
     <div
-      className={cn("flex flex-1 flex-col min-h-0 overflow-hidden", isNewChat && "justify-center")}
+      className={cn("relative flex flex-1 flex-col min-h-0 overflow-hidden", isNewChat && "justify-center")}
     >
+      {/* ThemePack 聊天背景层：默认透明，美化包通过 --chat-bg-* 变量注入 */}
+      <div
+        data-chat-canvas
+        data-chat-canvas-blur
+        aria-hidden
+        className="pointer-events-none absolute inset-0 z-0"
+      />
       {!isNewChat && (
-        <div className="relative flex min-h-0 flex-1">
+        <div className="relative z-10 flex min-h-0 flex-1">
           <ConversationTimeline
             activeId={activeId}
             isHomeRoute={isHomeRoute}
