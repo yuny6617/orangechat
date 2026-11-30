@@ -57,6 +57,7 @@ function ChainOfThought<T>({
 
   return (
     <Card
+      data-thinking-card
       className={cn(
         "gap-0 border-muted bg-muted/50 px-2 py-2 shadow-none",
         collapsedAdaptiveWidth && !expanded && "w-fit max-w-full self-start",
