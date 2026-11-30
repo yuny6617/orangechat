@@ -66,6 +66,7 @@ import {
 } from "~/components/theme-provider";
 import { ConversationSearchButton } from "~/components/conversation-search-button";
 import { CustomThemeDialog } from "~/components/custom-theme-dialog";
+import { ThemePackDialog } from "~/components/theme-pack-dialog";
 import { getAssistantDisplayName } from "~/lib/display";
 import { clearWebAuthToken } from "~/services/api";
 import type { AssistantAvatar, AssistantProfile, AssistantTag, ConversationListDto } from "~/types";
@@ -544,6 +545,7 @@ export const ConversationSidebar = React.memo(({
 
   const [pickerOpen, setPickerOpen] = React.useState(false);
   const [customThemeOpen, setCustomThemeOpen] = React.useState(false);
+  const [themePackOpen, setThemePackOpen] = React.useState(false);
   const [selectedTagIds, setSelectedTagIds] = React.useState<string[]>([]);
   const [switchingAssistantId, setSwitchingAssistantId] = React.useState<string | null>(null);
   const [switchError, setSwitchError] = React.useState<string | null>(null);
@@ -868,6 +870,12 @@ export const ConversationSidebar = React.memo(({
           initialCss={customThemeCss}
           onSave={handleCustomThemeSave}
         />
+        <ThemePackDialog
+          open={themePackOpen}
+          onOpenChange={setThemePackOpen}
+          onApplyCss={setCustomThemeCss}
+          onApplied={() => setColorTheme("custom")}
+        />
 
         <div className="flex items-center gap-2">
           {webAuthEnabled && (
@@ -964,6 +972,13 @@ export const ConversationSidebar = React.memo(({
                 }}
               >
                 <span className="flex-1">{t("conversation_sidebar.edit_custom_css")}</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => {
+                  setThemePackOpen(true);
+                }}
+              >
+                <span className="flex-1">{t("conversation_sidebar.theme_pack")}</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
