@@ -27,6 +27,7 @@ import me.rerere.rikkahub.web.dto.UpdateAssistantReasoningLevelRequest
 import me.rerere.rikkahub.web.dto.UpdateAssistantMcpServersRequest
 import me.rerere.rikkahub.web.dto.UpdateAssistantInjectionsRequest
 import me.rerere.rikkahub.web.dto.UpdateBuiltInToolRequest
+import me.rerere.rikkahub.web.dto.UpdateDisplaySettingRequest
 import me.rerere.rikkahub.web.dto.UpdateFavoriteModelsRequest
 import me.rerere.rikkahub.web.dto.UpdateSearchEnabledRequest
 import me.rerere.rikkahub.web.dto.UpdateSearchServiceRequest
@@ -195,6 +196,23 @@ fun Route.settingsRoutes(
 
             settingsStore.update { settings ->
                 settings.copy(favoriteModels = favoriteModelIds)
+            }
+            call.respond(HttpStatusCode.OK, mapOf("status" to "ok"))
+        }
+
+        post("/display") {
+            val request = call.receive<UpdateDisplaySettingRequest>()
+            settingsStore.update { settings ->
+                val d = settings.displaySetting
+                settings.copy(
+                    displaySetting = d.copy(
+                        fontSizeRatio = request.fontSizeRatio ?: d.fontSizeRatio,
+                        showThinkingContent = request.showThinkingContent ?: d.showThinkingContent,
+                        autoCloseThinking = request.autoCloseThinking ?: d.autoCloseThinking,
+                        showUserAvatar = request.showUserAvatar ?: d.showUserAvatar,
+                        showModelName = request.showModelName ?: d.showModelName,
+                    )
+                )
             }
             call.respond(HttpStatusCode.OK, mapOf("status" to "ok"))
         }
