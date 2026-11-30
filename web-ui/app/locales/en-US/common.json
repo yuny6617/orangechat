@@ -58,7 +58,8 @@
     "switch_assistant_failed": "Failed to switch assistant",
     "current": "Current",
     "switching": "Switching...",
-    "no_assistants_by_tag": "No assistants match the selected tags"
+    "no_assistants_by_tag": "No assistants match the selected tags",
+    "theme_pack": "Theme Packs"
   },
   "conversation_search": {
     "search_conversations": "Search conversations",
@@ -104,5 +105,20 @@
     "unlock": "Unlock",
     "unlocking": "Unlocking...",
     "unlock_failed": "Failed to unlock Web API access."
+  },
+  "theme_pack": {
+    "title": "Theme Packs",
+    "description": "Import one pack to apply colors, fonts, bubbles, thinking chain, chat background and opacity at once.",
+    "import_file": "Import a pack (.json / .themepack)",
+    "empty": "No packs yet, import one above",
+    "active": "Active",
+    "apply": "Apply",
+    "export": "Export",
+    "delete": "Delete",
+    "import_success": "Imported successfully",
+    "import_failed": "Import failed, invalid format",
+    "apply_success": "Theme pack applied",
+    "display_partial": "Styles applied, some settings need backend support",
+    "deleted": "Deleted"
   }
 }
