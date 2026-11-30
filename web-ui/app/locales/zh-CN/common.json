@@ -58,7 +58,8 @@
     "switch_assistant_failed": "切换助手失败",
     "current": "当前",
     "switching": "切换中...",
-    "no_assistants_by_tag": "没有符合标签的助手"
+    "no_assistants_by_tag": "没有符合标签的助手",
+    "theme_pack": "美化包"
   },
   "conversation_search": {
     "search_conversations": "搜索对话",
@@ -104,5 +105,20 @@
     "unlock": "解锁",
     "unlocking": "正在解锁...",
     "unlock_failed": "Web API 解锁失败。"
+  },
+  "theme_pack": {
+    "title": "美化包",
+    "description": "导入一个包，一次性打通配色、字体、气泡、思考链、聊天背景与透明度。",
+    "import_file": "导入美化包文件（.json / .themepack）",
+    "empty": "还没有美化包，点上方导入",
+    "active": "使用中",
+    "apply": "应用",
+    "export": "导出",
+    "delete": "删除",
+    "import_success": "导入成功",
+    "import_failed": "导入失败，格式不正确",
+    "apply_success": "已应用美化包",
+    "display_partial": "样式已应用，但部分设置需后端支持",
+    "deleted": "已删除"
   }
 }
