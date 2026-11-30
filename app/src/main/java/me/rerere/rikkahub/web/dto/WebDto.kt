@@ -92,6 +92,15 @@ data class UpdateAssistantInjectionsRequest(
 )
 
 @Serializable
+data class UpdateDisplaySettingRequest(
+    val fontSizeRatio: Float? = null,
+    val showThinkingContent: Boolean? = null,
+    val autoCloseThinking: Boolean? = null,
+    val showUserAvatar: Boolean? = null,
+    val showModelName: Boolean? = null,
+)
+
+@Serializable
 data class UpdateSearchEnabledRequest(
     val enabled: Boolean,
 )
