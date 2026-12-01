@@ -118,7 +118,15 @@
     "import_success": "导入成功",
     "import_failed": "导入失败，格式不正确",
     "apply_success": "已应用美化包",
-    "display_partial": "样式已应用，但部分设置需后端支持",
-    "deleted": "已删除"
+    "display_partial": "样式已生效，但部分显示设置未能写入",
+    "deleted": "已删除",
+    "display_error_hint": "显示设置写入失败，配色与字体已正常应用。请确认 Web 服务可用。",
+    "file_too_large": "文件过大，最大支持 5MB",
+    "read_failed": "无法读取文件内容",
+    "replace_confirm": "已存在同名美化包，导入将覆盖它。确定继续吗？",
+    "delete_confirm": "确定删除「{{name}}」吗？此操作不可撤销。",
+    "storage_full": "存储空间不足，保存失败",
+    "empty_pack": "这个包没有可应用的样式内容",
+    "apply_failed": "应用失败，请重试"
   }
 }
