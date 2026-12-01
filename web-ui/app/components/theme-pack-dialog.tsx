@@ -30,6 +30,7 @@ import {
   deletePack,
   importPack,
   listPacks,
+  parsePackMetaId,
   serializePack,
   getActivePackId,
   type StoredPack,
@@ -40,18 +41,27 @@ type ThemePackDialogProps = {
   onOpenChange: (open: boolean) => void;
   /** 由 sidebar 传入，复用 theme-provider 的 setCustomThemeCss */
   onApplyCss: (css: CustomThemeCss) => void;
-  /** 应用成功后切到 custom 配色 */
+  /** 应用后无条件切到 custom 配色（不依赖后端 display 结果） */
   onApplied: () => void;
+  /** 删除当前生效包后切回默认配色 */
+  onReset: () => void;
 };
+
+/** 文件大小上限：5MB（base64 素材包通常 < 2MB） */
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
 function download(filename: string, text: string) {
   const blob = new Blob([text], { type: "application/json;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = filename;
+  // meta.id 已被 schema 限制为 [a-zA-Z0-9_-]，这里再兜底清洗
+  a.download = `${filename.replace(/[^a-zA-Z0-9_-]/g, "_") || "theme"}.themepack.json`;
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  a.remove();
+  // 延迟释放，避免部分浏览器中断下载
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function ThemePackDialog({
@@ -59,6 +69,7 @@ export function ThemePackDialog({
   onOpenChange,
   onApplyCss,
   onApplied,
+  onReset,
 }: ThemePackDialogProps) {
   const { t } = useTranslation();
   const inputRef = React.useRef<HTMLInputElement>(null);
@@ -81,7 +92,24 @@ export function ThemePackDialog({
     async (file: File) => {
       setBusy(true);
       try {
-        const text = await file.text();
+        if (file.size > MAX_FILE_SIZE) {
+          toast.error(t("theme_pack.file_too_large"));
+          return;
+        }
+        let text: string;
+        try {
+          text = await file.text();
+        } catch {
+          toast.error(t("theme_pack.import_failed"), {
+            description: t("theme_pack.read_failed"),
+          });
+          return;
+        }
+        // 导入前先解析 id，若同名已存在则先确认，避免写入后才回滚
+        const metaId = parsePackMetaId(text);
+        if (metaId && listPacks().some((p) => p.pack.meta.id === metaId)) {
+          if (!window.confirm(t("theme_pack.replace_confirm"))) return;
+        }
         const result = importPack(text);
         if (!result.ok) {
           toast.error(t("theme_pack.import_failed"), {
@@ -93,6 +121,8 @@ export function ThemePackDialog({
         toast.success(t("theme_pack.import_success"), {
           description: result.pack.meta.name,
         });
+      } catch {
+        toast.error(t("theme_pack.import_failed"));
       } finally {
         setBusy(false);
         if (inputRef.current) inputRef.current.value = "";
@@ -106,22 +136,46 @@ export function ThemePackDialog({
       setBusy(true);
       try {
         const result = await applyPack(item.pack, onApplyCss);
-        if (result.displayError) {
+        // 无论 display 是否成功，都切到 custom，确保注入的 CSS 生效
+        onApplied();
+        if (result.empty) {
+          toast.warning(t("theme_pack.empty_pack"));
+        } else if (result.displayError) {
           toast.warning(t("theme_pack.display_partial"), {
-            description: result.displayError,
+            description: t("theme_pack.display_error_hint"),
           });
         } else {
-          onApplied();
           toast.success(t("theme_pack.apply_success"), {
             description: item.pack.meta.name,
           });
         }
         setActiveId(getActivePackId());
+      } catch {
+        toast.error(t("theme_pack.apply_failed"));
       } finally {
         setBusy(false);
       }
     },
     [onApplyCss, onApplied, t],
+  );
+
+  const handleDelete = React.useCallback(
+    (item: StoredPack) => {
+      if (!window.confirm(t("theme_pack.delete_confirm", { name: item.pack.meta.name }))) return;
+      const result = deletePack(item.pack.meta.id);
+      if (!result.ok) {
+        toast.error(t("theme_pack.storage_full"), { description: result.error });
+        return;
+      }
+      // 删除的是活动包：清空 CSS 并切回默认主题，避免停留在空的 custom 模式
+      if (result.wasActive) {
+        onApplyCss({ light: "", dark: "" });
+        onReset();
+      }
+      toast.success(t("theme_pack.deleted"));
+      refresh();
+    },
+    [onApplyCss, onReset, refresh, t],
   );
 
   return (
@@ -203,12 +257,7 @@ export function ThemePackDialog({
                     size="icon-sm"
                     variant="ghost"
                     title={t("theme_pack.export")}
-                    onClick={() =>
-                      download(
-                        `${item.pack.meta.id || "theme"}.themepack.json`,
-                        serializePack(item.pack),
-                      )
-                    }
+                    onClick={() => download(item.pack.meta.id, serializePack(item.pack))}
                   >
                     <Download className="size-4" />
                   </Button>
@@ -226,11 +275,7 @@ export function ThemePackDialog({
                     size="icon-sm"
                     variant="ghost"
                     title={t("theme_pack.delete")}
-                    onClick={() => {
-                      deletePack(item.pack.meta.id);
-                      refresh();
-                      toast.success(t("theme_pack.deleted"));
-                    }}
+                    onClick={() => handleDelete(item)}
                   >
                     <Trash2 className="size-4" />
                   </Button>
