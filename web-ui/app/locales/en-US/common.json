@@ -118,7 +118,15 @@
     "import_success": "Imported successfully",
     "import_failed": "Import failed, invalid format",
     "apply_success": "Theme pack applied",
-    "display_partial": "Styles applied, some settings need backend support",
-    "deleted": "Deleted"
+    "display_partial": "Styles applied, but some display settings failed to save",
+    "deleted": "Deleted",
+    "display_error_hint": "Display settings could not be saved. Colors and fonts are applied. Check the web service.",
+    "file_too_large": "File too large (max 5MB)",
+    "read_failed": "Could not read file content",
+    "replace_confirm": "A pack with the same id exists. Importing will replace it. Continue?",
+    "delete_confirm": "Delete \"{{name}}\"? This cannot be undone.",
+    "storage_full": "Storage full, could not save",
+    "empty_pack": "This pack has no styles to apply",
+    "apply_failed": "Failed to apply, please retry"
   }
 }
