@@ -202,6 +202,12 @@ fun Route.settingsRoutes(
 
         post("/display") {
             val request = call.receive<UpdateDisplaySettingRequest>()
+            // 校验字号比例，避免 0 / 负数 / Infinity 持久化后导致客户端渲染崩溃
+            request.fontSizeRatio?.let { ratio ->
+                if (!ratio.isFinite() || ratio !in 0.5f..3f) {
+                    throw BadRequestException("fontSizeRatio must be a finite number in 0.5..3")
+                }
+            }
             settingsStore.update { settings ->
                 val d = settings.displaySetting
                 settings.copy(
