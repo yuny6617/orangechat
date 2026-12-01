@@ -875,6 +875,7 @@ export const ConversationSidebar = React.memo(({
           onOpenChange={setThemePackOpen}
           onApplyCss={setCustomThemeCss}
           onApplied={() => setColorTheme("custom")}
+          onReset={() => setColorTheme("default")}
         />
 
         <div className="flex items-center gap-2">
