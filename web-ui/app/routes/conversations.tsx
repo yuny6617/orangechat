@@ -979,7 +979,6 @@ function ConversationsPageInner() {
       {/* ThemePack 聊天背景层：默认透明，美化包通过 --chat-bg-* 变量注入 */}
       <div
         data-chat-canvas
-        data-chat-canvas-blur
         aria-hidden
         className="pointer-events-none absolute inset-0 z-0"
       />
@@ -1004,7 +1003,7 @@ function ConversationsPageInner() {
         </div>
       )}
 
-      <div>
+      <div className="relative z-10">
         {isNewChat && (
           <div className="mb-4 text-center">
             <div className="mb-3 flex justify-center">
