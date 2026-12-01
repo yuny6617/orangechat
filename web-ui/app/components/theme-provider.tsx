@@ -205,8 +205,14 @@ export function ThemeProvider({
       setColorTheme(theme);
     },
     setCustomThemeCss: (themeCss: CustomThemeCss) => {
-      localStorage.setItem(customThemeLightStorageKey, themeCss.light);
-      localStorage.setItem(customThemeDarkStorageKey, themeCss.dark);
+      // 大体积字体包可能触碰 localStorage 配额；即使持久化失败，
+      // 也让样式在本次会话生效，避免因存储异常中断整个应用。
+      try {
+        localStorage.setItem(customThemeLightStorageKey, themeCss.light);
+        localStorage.setItem(customThemeDarkStorageKey, themeCss.dark);
+      } catch {
+        // 忽略配额错误：样式仍在内存中生效，刷新后需重新应用
+      }
       setCustomThemeCss(themeCss);
     },
   };
