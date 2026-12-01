@@ -1,107 +1,159 @@
 /**
  * ThemePack（橘瓣美化包）格式定义
  *
- * 一个美化包把所有外观自定义项打包成一个文件，导入后一次性打通：
- *   - 配色 token（背景/前景/主色/气泡/思考链…），含 light / dark 双模式
- *   - 字体（sans / serif / mono / 自定义 @font-face）
- *   - 气泡透明度、圆角、阴影
- *   - 思考链（Chain of Thought）样式
- *   - 聊天背景（纯色 / 渐变 / 图片 + 模糊 + 透明度）
- *   - 插图素材（空状态插画、头像框等，data URL）
- *
- * 设计原则：
- *   1. 全部字段可选，包只声明想覆盖的项，未声明的保留前端默认值。
- *   2. 颜色统一用 CSS 颜色语法（#hex / rgb() / oklch()），直接写进 CSS 变量。
- *   3. 素材用 data URL，随包携带，不依赖外部网络。
- *   4. 有 version 字段，便于后续平滑升级。
+ * 安全设计：美化包是可分享的外部文件，内容完全不可信。本 schema 在边界做
+ * 白名单校验，且**按字段语义分流**——不能用一套通用 CSS 值规则处理所有字段，
+ * 否则会误杀 data URL（含 `;base64,`）这类合法值。
  */
 import { z } from "zod";
 
-/** 颜色 token：shadcn/Tailwind v4 的标准变量名（不含 -- 前缀） */
-export const COLOR_TOKEN_NAMES = [
-  "background",
-  "foreground",
-  "card",
-  "card-foreground",
-  "popover",
-  "popover-foreground",
-  "primary",
-  "primary-foreground",
-  "secondary",
-  "secondary-foreground",
-  "muted",
-  "muted-foreground",
-  "accent",
-  "accent-foreground",
-  "destructive",
-  "destructive-foreground",
-  "border",
-  "input",
-  "ring",
-  "chart-1",
-  "chart-2",
-  "chart-3",
-  "chart-4",
-  "chart-5",
-  "sidebar",
-  "sidebar-foreground",
-  "sidebar-primary",
-  "sidebar-primary-foreground",
-  "sidebar-accent",
-  "sidebar-accent-foreground",
-  "sidebar-border",
-  "sidebar-ring",
-] as const;
+const MAX_VALUE_LEN = 4096;
+const MAX_DATA_URL_LEN = 2 * 1024 * 1024;
+const MAX_RECORD_ENTRIES = 128;
+const MAX_FONT_FACES = 16;
 
-export type ColorTokenName = (typeof COLOR_TOKEN_NAMES)[number];
+/** CSS 颜色：白名单语法，禁止声明/规则逃逸字符 */
+const SAFE_COLOR_RE =
+  /^#[0-9a-fA-F]{3,8}$|^rgba?\([^;{}@<>\\]*\)$|^hsla?\([^;{}@<>\\]*\)$|^oklch\([^;{}@<>\\]*\)$|^oklab\([^;{}@<>\\]*\)$|^color-mix\([^;{}@<>\\]*\)$|^var\(--[a-zA-Z][\w-]*\)$|^transparent$|^currentColor$|^[a-zA-Z]+$/;
 
-/** 橘瓣专属的扩展 token（气泡 / 思考链 / 背景） */
-export const EXTRA_TOKEN_NAMES = [
-  "bubble-user-bg",
-  "bubble-user-fg",
-  "bubble-assistant-bg",
-  "bubble-assistant-fg",
-  "bubble-opacity",
-  "bubble-radius",
-  "thinking-bg",
-  "thinking-fg",
-  "thinking-border",
-  "chat-bg-color",
-  "chat-bg-image",
-  "chat-bg-opacity",
-  "chat-bg-blur",
-] as const;
+/** 无单位数值（透明度）：0..1 */
+const OPACITY_RE = /^(1|0|0?\.\d+)$/;
+/** 长度值（圆角/模糊）：非负，可带 px/rem/em 单位 */
+const LENGTH_RE = /^(0|[1-9]\d*)(\.\d+)?(px|rem|em)?$/;
 
-export type ExtraTokenName = (typeof EXTRA_TOKEN_NAMES)[number];
+export const cssColor = z
+  .string()
+  .min(1)
+  .max(MAX_VALUE_LEN)
+  .refine((v) => SAFE_COLOR_RE.test(v.trim()), {
+    message: "必须是安全的 CSS 颜色值（#hex / rgb() / oklch() / color-mix() / var()）",
+  });
 
-const colorRecord = z.record(z.string(), z.string());
+/** data URL：仅 image/font 的 base64，分号是语法的一部分，必须允许。
+ * 纵深防御：排除 svg+xml——虽然 image context 下 SVG 脚本是惰性的，但美化包场景不需要它 */
+function isDataUrl(v: string, kind: "image" | "font"): boolean {
+  return new RegExp(
+    `^data:${kind}/(?!svg\\+xml;)[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+$`,
+  ).test(v);
+}
+
+/**
+ * https URL：禁止内网/loopback/裸 IP，防内网探测与追踪。
+ * 同时禁止 CSS 危险字符（`;{}<>"'\\`），因为值会被拼进 url("...")。
+ */
+function isSafeHttpsUrl(v: string): boolean {
+  if (!/^https:\/\//i.test(v)) return false;
+  if (/[;{}<>"'\\\s]/.test(v)) return false;
+  try {
+    const url = new URL(v);
+    if (url.protocol !== "https:") return false;
+    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    if (host === "localhost" || host.endsWith(".localhost")) return false;
+    if (host === "0.0.0.0" || host === "::1" || host === "[::1]") return false;
+    // 拒绝IPv4/IPv6字面量（含私网、loopback、link-local）
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) return false;
+    if (/^[0-9a-fA-F:]+$/.test(host) && host.includes(":")) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** 资源 URL：data:(image|font) 或安全的 https */
+export const safeAssetUrl = z
+  .string()
+  .min(1)
+  .max(MAX_DATA_URL_LEN)
+  .refine((v) => isDataUrl(v, "image") || isDataUrl(v, "font") || isSafeHttpsUrl(v), {
+    message: "仅允许 data:image/font 或公网 https 资源（禁止内网地址）",
+  });
+
+/** 字体栈：放行中文/日文/韩文字体名，仍禁止声明逃逸字符 */
+const SAFE_FONT_STACK_RE =
+  /^[a-zA-Z0-9\s,_\-"'"'"'\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]+$/;
+
+export const fontStack = z
+  .string()
+  .min(1)
+  .max(MAX_VALUE_LEN)
+  .refine((v) => SAFE_FONT_STACK_RE.test(v), { message: "字体栈含非法字符" });
+
+/** 颜色 token：变量名 -> 安全颜色值 */
+const colorRecord = z
+  .record(z.string().regex(/^[a-zA-Z][\w-]*$/, "变量名非法"), cssColor)
+  .refine((r) => Object.keys(r).length <= MAX_RECORD_ENTRIES, {
+    message: `最多 ${MAX_RECORD_ENTRIES} 个颜色 token`,
+  });
+
+/**
+ * 扩展 token：按 key 语义分流校验。
+ * chat-bg-image 是 url(...) 包裹的资源，上限放宽到 data URL 大小；
+ * opacity 仅无单位数值、blur/radius 仅长度值；其余按颜色。
+ */
+const extraRecord = z
+  .record(z.string().regex(/^[a-zA-Z][\w-]*$/, "变量名非法"), z.string())
+  .refine((r) => Object.keys(r).length <= MAX_RECORD_ENTRIES, {
+    message: `最多 ${MAX_RECORD_ENTRIES} 个扩展 token`,
+  })
+  .superRefine((r, ctx) => {
+    for (const [name, value] of Object.entries(r)) {
+      if (name === "chat-bg-image") {
+        if (value.length > MAX_DATA_URL_LEN) {
+          ctx.addIssue({ code: "custom", path: [name], message: "背景图过大" });
+          continue;
+        }
+        const m = /^url\(["']?([^"')]+)["']?\)$/.exec(value.trim());
+        const inner = m?.[1] ?? "";
+        if (!m || !(isDataUrl(inner, "image") || isSafeHttpsUrl(inner))) {
+          ctx.addIssue({
+            code: "custom",
+            path: [name],
+            message: "chat-bg-image 必须是 url(data:image/...|https://...)",
+          });
+        }
+      } else if (/opacity$/i.test(name)) {
+        if (value.length > 64 || !OPACITY_RE.test(value.trim())) {
+          ctx.addIssue({ code: "custom", path: [name], message: `${name} 必须是 0..1 的数值` });
+        }
+      } else if (/blur$|radius$/i.test(name)) {
+        if (value.length > 64 || !LENGTH_RE.test(value.trim())) {
+          ctx.addIssue({ code: "custom", path: [name], message: `${name} 必须是非负长度值` });
+        }
+      } else {
+        if (!SAFE_COLOR_RE.test(value.trim())) {
+          ctx.addIssue({ code: "custom", path: [name], message: `${name} 必须是安全的 CSS 颜色值` });
+        }
+      }
+    }
+  });
 
 const modeColorsSchema = z.object({
-  /** 标准颜色 token，如 { "primary": "oklch(0.62 0.18 348)", "background": "#faf5ff" } */
   tokens: colorRecord.default({}),
-  /** 橘瓣扩展 token（气泡 / 思考链 / 背景等），同样写变量名 -> CSS 值 */
-  extra: colorRecord.default({}),
+  extra: extraRecord.default({}),
 });
 
 const fontFaceSchema = z.object({
-  /** @font-face 的 font-family 名称 */
-  family: z.string().min(1),
-  /** 字体文件 data URL（woff2/woff/ttf/otf），或普通 URL */
-  src: z.string().min(1),
-  weight: z.string().default("400"),
-  style: z.string().default("normal"),
+  family: z
+    .string()
+    .min(1)
+    .max(128)
+    .regex(/^[a-zA-Z][a-zA-Z0-9 _-]*$/, "字体名含非法字符"),
+  src: safeAssetUrl,
+  weight: z
+    .string()
+    .max(32)
+    .regex(/^(100|200|300|400|500|600|700|800|900|normal|bold|[1-9]00\s+[1-9]00)$/, "weight 非法")
+    .default("400"),
+  style: z.enum(["normal", "italic", "oblique"]).default("normal"),
 });
 
 const typographySchema = z.object({
-  /** 对应 --font-sans / --font-serif / --font-mono，写完整 font-family 栈 */
-  sans: z.string().optional(),
-  serif: z.string().optional(),
-  mono: z.string().optional(),
-  /** 需要注入的自定义字体（生成 @font-face） */
-  fontFaces: z.array(fontFaceSchema).default([]),
+  sans: fontStack.optional(),
+  serif: fontStack.optional(),
+  mono: fontStack.optional(),
+  fontFaces: z.array(fontFaceSchema).max(MAX_FONT_FACES).default([]),
 });
 
-/** 字号缩放比例，属于后端 displaySetting，需要 API 写入 */
 const displaySchema = z.object({
   fontSizeRatio: z.number().min(0.5).max(3).optional(),
   showThinkingContent: z.boolean().optional(),
@@ -110,32 +162,34 @@ const displaySchema = z.object({
   showModelName: z.boolean().optional(),
 });
 
-/** 插图素材：name -> data URL（image/*） */
-const assetsSchema = z.record(z.string(), z.string());
+const assetsSchema = z
+  .record(z.string().regex(/^[a-zA-Z][\w-]*$/, "素材名非法"), safeAssetUrl)
+  .refine((r) => Object.keys(r).length <= MAX_RECORD_ENTRIES, {
+    message: `最多 ${MAX_RECORD_ENTRIES} 个素材`,
+  });
+
+const safeId = z
+  .string()
+  .min(1)
+  .max(128)
+  .regex(/^[a-zA-Z0-9_-]+$/, "id 仅允许字母、数字、下划线、连字符");
 
 export const themePackSchema = z.object({
-  /** 固定标识，用于识别文件类型 */
   format: z.literal("orangechat-themepack"),
-  /** 包格式版本 */
-  version: z.number().int().positive().default(1),
+  version: z.number().int().positive().max(1000).default(1),
   meta: z.object({
-    id: z.string().min(1),
-    name: z.string().min(1),
-    description: z.string().default(""),
-    author: z.string().default(""),
-    /** 预览图 data URL（可选） */
-    thumbnail: z.string().optional(),
+    id: safeId,
+    name: z.string().min(1).max(128),
+    description: z.string().max(1024).default(""),
+    author: z.string().max(128).default(""),
+    thumbnail: safeAssetUrl.optional(),
   }),
-  /** 字体 */
   typography: typographySchema.default({ fontFaces: [] }),
-  /** 配色：可只提供 light、只提供 dark，或两者都提供 */
   modes: z.object({
     light: modeColorsSchema.default({ tokens: {}, extra: {} }),
     dark: modeColorsSchema.default({ tokens: {}, extra: {} }),
   }),
-  /** 后端 displaySetting 覆盖项（可选，导入时走 API） */
   display: displaySchema.optional(),
-  /** 插图素材（data URL） */
   assets: assetsSchema.default({}),
 });
 
@@ -143,12 +197,10 @@ export type ThemePack = z.infer<typeof themePackSchema>;
 export type FontFace = z.infer<typeof fontFaceSchema>;
 export type ModeColors = z.infer<typeof modeColorsSchema>;
 
-/** 校验失败时的结构化结果 */
 export type ParseResult =
   | { ok: true; pack: ThemePack }
   | { ok: false; errors: string[] };
 
-/** 解析 JSON 字符串并校验 */
 export function parseThemePack(json: string): ParseResult {
   let raw: unknown;
   try {
@@ -157,9 +209,7 @@ export function parseThemePack(json: string): ParseResult {
     return { ok: false, errors: ["不是合法的 JSON 文件"] };
   }
   const result = themePackSchema.safeParse(raw);
-  if (result.success) {
-    return { ok: true, pack: result.data };
-  }
+  if (result.success) return { ok: true, pack: result.data };
   const errors = result.error.issues.map((i) => {
     const path = i.path.join(".");
     return path ? `${path}: ${i.message}` : i.message;
@@ -167,7 +217,6 @@ export function parseThemePack(json: string): ParseResult {
   return { ok: false, errors };
 }
 
-/** 生成一个空白包模板 */
 export function createEmptyPack(): ThemePack {
   return {
     format: "orangechat-themepack",
