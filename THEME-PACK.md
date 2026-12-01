@@ -48,7 +48,7 @@ Reeden 的 `.red` 本质是 zip，里面是 `theme.json` + 图片资源。转换
    - 背景色 → `background` / `card` / `sidebar`
    - 前景/文字色 → `foreground` / `card-foreground`
    - 强调色 → `ring` / `chart-1`
-3. 壁纸/背景图 → base64 后放进 `assets`，并在 `modes.*.extra.chat-bg-image` 写 `url("data:image/...;base64,...")`。
+3. 壁纸/背景图 → base64 后直接写进 `modes.*.extra.chat-bg-image`，格式为 `url("data:image/...;base64,...")`（`assets` 仅作素材登记，当前版本不参与渲染，无需重复填同一份图）。
 4. 字体文件 → base64 放进 `typography.fontFaces`（`src` 为 data URL），`family` 写进 `typography.sans`。
 5. 气泡透明度、思考链颜色 → 写进 `modes.*.extra`。
 6. 补上 `meta`（id/name）与 `format: "orangechat-themepack"`、`version: 1`。
@@ -78,4 +78,4 @@ Reeden 的 `.red` 本质是 zip，里面是 `theme.json` + 图片资源。转换
 }
 ```
 
-颜色可用任意 CSS 颜色语法：`#hex`、`rgb()`、`oklch()`、`color-mix()`。`tokens` 用标准 shadcn 变量名；`extra` 用扩展变量名（见 `schema.ts` 的 `EXTRA_TOKEN_NAMES`）。
+颜色必须为**安全的 CSS 颜色语法**（`#hex`、`rgb()`、`hsl()`、`oklch()`、`oklab()`、`color-mix()`、`var()`、命名色），含 `;` `{}` `@` 等逃逸字符的值会被拒绝。`tokens` 用标准 shadcn 变量名；`extra` 用扩展变量名，按语义校验：`*-opacity` 为 0..1 数值、`*-blur`/`*-radius` 为非负长度、`chat-bg-image` 为 `url(data:image/…|https://…)`、其余按颜色。完整白名单见 `schema.ts`。
