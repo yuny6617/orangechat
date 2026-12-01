@@ -72,7 +72,6 @@
     }
   },
   "display": {
-    "fontSizeRatio": 1,
     "showThinkingContent": true,
     "autoCloseThinking": true
   },
